@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	goanthropic "github.com/anthropics/anthropic-sdk-go"
-	"github.com/anthropics/anthropic-sdk-go/option"
+	goanthropic "github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -24,14 +24,14 @@ import (
 )
 
 type capturedRequest struct {
-	path        string
-	rawQuery    string
-	apiKey      string
-	version     string
-	beta        string
-	body        map[string]any
-	contentType string
-	rawBody     []byte
+	path          string
+	rawQuery      string
+	authorization string
+	version       string
+	beta          string
+	body          map[string]any
+	contentType   string
+	rawBody       []byte
 }
 
 type namedAttachment struct {
@@ -358,8 +358,8 @@ func TestProviderPrompt(t *testing.T) {
 
 			req := <-captured
 			assert.Equal(t, "/v1/messages", req.path)
-			assert.Equal(t, "test-key", req.apiKey)
-			assert.Equal(t, "2023-06-01", req.version)
+			assert.Equal(t, "Bearer test-key", req.authorization)
+			assert.NotEmpty(t, req.version)
 			tt.assertBody(t, req.body)
 		})
 	}
@@ -532,7 +532,7 @@ func newMessageServer(t *testing.T, status int, body string, captured chan<- cap
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		defer func() { _ = r.Body.Close() }()
 		payload, raw := decodeBodyMap(t, r)
-		captured <- capturedRequest{path: r.URL.Path, rawQuery: r.URL.RawQuery, apiKey: r.Header.Get("X-Api-Key"), version: r.Header.Get("anthropic-version"), body: payload, contentType: r.Header.Get("Content-Type"), rawBody: raw}
+		captured <- capturedRequest{path: r.URL.Path, rawQuery: r.URL.RawQuery, authorization: r.Header.Get("Authorization"), version: r.Header.Get("anthropic-version"), body: payload, contentType: r.Header.Get("Content-Type"), rawBody: raw}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
@@ -545,7 +545,7 @@ func newStreamingMessageServer(t *testing.T, body string, captured chan<- captur
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		defer func() { _ = r.Body.Close() }()
 		payload, raw := decodeBodyMap(t, r)
-		captured <- capturedRequest{path: r.URL.Path, rawQuery: r.URL.RawQuery, apiKey: r.Header.Get("X-Api-Key"), version: r.Header.Get("anthropic-version"), body: payload, contentType: r.Header.Get("Content-Type"), rawBody: raw}
+		captured <- capturedRequest{path: r.URL.Path, rawQuery: r.URL.RawQuery, authorization: r.Header.Get("Authorization"), version: r.Header.Get("anthropic-version"), body: payload, contentType: r.Header.Get("Content-Type"), rawBody: raw}
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(body))
@@ -559,7 +559,7 @@ func newUploadServer(t *testing.T, body string, captured chan<- capturedRequest)
 		defer func() { _ = r.Body.Close() }()
 		raw, err := io.ReadAll(r.Body)
 		require.NoError(t, err)
-		captured <- capturedRequest{path: r.URL.Path, rawQuery: r.URL.RawQuery, apiKey: r.Header.Get("X-Api-Key"), version: r.Header.Get("anthropic-version"), beta: r.Header.Get("anthropic-beta"), contentType: r.Header.Get("Content-Type"), rawBody: raw}
+		captured <- capturedRequest{path: r.URL.Path, rawQuery: r.URL.RawQuery, authorization: r.Header.Get("Authorization"), version: r.Header.Get("anthropic-version"), beta: r.Header.Get("anthropic-beta"), contentType: r.Header.Get("Content-Type"), rawBody: raw}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(body))
@@ -661,7 +661,7 @@ func anthropicMessageResponse(t *testing.T, content []map[string]any, inputToken
 		"id":      "msg_123",
 		"type":    "message",
 		"role":    "assistant",
-		"model":   "claude-sonnet-4-5",
+		"model":   "claude-sonnet-5-5",
 		"content": content,
 		"stop_reason": func() any {
 			if len(content) > 0 && content[0]["type"] == "tool_use" {

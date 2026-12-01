@@ -13,8 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	goanthropic "github.com/anthropics/anthropic-sdk-go"
-	"github.com/anthropics/anthropic-sdk-go/option"
+	goanthropic "github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
 	frameworkai "github.com/goravel/framework/ai"
 	contractsai "github.com/goravel/framework/contracts/ai"
 	contractsconfig "github.com/goravel/framework/contracts/config"
@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	DefaultTextModel = "claude-sonnet-4-5"
+	DefaultTextModel = "claude-sonnet-5-5"
 	defaultMaxTokens = 4096
 )
 
@@ -344,7 +344,7 @@ func (r *Provider) buildMessages(ctx context.Context, prompt contractsai.AgentPr
 			messages = append(messages, built)
 		case contractsai.RoleAssistant:
 			built := r.buildAssistantMessage(message)
-			if len(built.Content) > 0 {
+			if built.OfAssistant != nil && len(built.OfAssistant.Content) > 0 {
 				messages = append(messages, built)
 			}
 		case contractsai.RoleToolResult:
